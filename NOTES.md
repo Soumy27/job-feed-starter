@@ -1,0 +1,8 @@
+# NOTES (backend track) · live: https://job-feed-starter-ashy.vercel.app/jobs?city=Pune&q=analyst
+
+**What broke:** `normalize_city` looked up aliases case-sensitively ("Bangalore" stayed "Bangalore", not "Bengaluru"); `min_years` used the last number, so "0-2 yrs"/"1-3 years" read as 2/3 and freshers vanished; `dedupe` keyed on raw text, so "DATA ANALYST"/"pune" and "Bangalore"/"Bengaluru" duplicates survived.
+**Fixes:** case-insensitive alias lookup; `min_years` takes the lowest number; the dedupe key is lower-cased, whitespace-collapsed and uses the normalized city. Also hardened: `None`/missing fields don't crash, double spaces collapse, "fresher"/"intern" only match whole words ("International" no longer counts as internship).
+**Added:** `search(jobs, city=None, role_contains=None, fresher_only=True)`: city goes through aliases, title substring ignores case, None/"" = no filter, newest first by `posted_on` (bad/missing dates last), input not mutated. FastAPI `app.py`: `GET /jobs?city=&q=&fresher_only=`, `/health`, `/`. 15 new tests in `tests/test_extra.py`; `tests/test_feed.py` untouched; 25 pass.
+**Also:** `pytest.ini` (`pythonpath = .`) because plain `pytest -q` couldn't import `jobfeed`; `requirements.txt` for fresh installs.
+**Threw away:** a first regex `\bintern` (it matched "International"); the frontend track; pagination, a database and caching (325 rows load once at startup, so none were needed yet).
+**Limits:** cities outside the alias list are only title-cased (e.g. "Bombay" isn't mapped); experience in words ("one year") returns None; `q` searches titles only, not company; no pagination or rate limiting; Vercel cold starts can add ~1s to the first request.
